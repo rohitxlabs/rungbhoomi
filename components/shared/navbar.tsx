@@ -2,9 +2,23 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Shield, Trophy, ClipboardCheck, Radio } from 'lucide-react';
+import { Activity, Shield, Trophy, ClipboardCheck, Radio, WifiOff } from 'lucide-react';
 import type { RealtimeStatus } from '@/lib/supabase-realtime';
 import { cn } from '@/lib/utils';
+
+function getRealtimeLabel(status: RealtimeStatus): string {
+  switch (status) {
+    case 'connected':
+      return 'Connected';
+    case 'reconnecting':
+    case 'connecting':
+      return 'Reconnecting';
+    case 'disconnected':
+      return 'Connection lost';
+    case 'unconfigured':
+      return 'API Mode';
+  }
+}
 
 export function Navbar({
   realtimeStatus,
@@ -12,33 +26,49 @@ export function Navbar({
 }: {
   realtimeStatus?: RealtimeStatus;
   sportsDayName?: string;
+  variant?: 'broadcast' | 'default';
 }) {
   const pathname = usePathname();
 
   const navLinks = [
-    { href: '/', label: 'Live Hub', icon: Activity, active: pathname === '/' || pathname.startsWith('/events') },
-    { href: '/referee', label: 'Referee Panel', icon: ClipboardCheck, active: pathname.startsWith('/referee') },
-    { href: '/admin', label: 'Admin Console', icon: Shield, active: pathname.startsWith('/admin') },
+    {
+      href: '/',
+      label: 'Live Hub',
+      icon: Activity,
+      active: pathname === '/' || pathname.startsWith('/events'),
+    },
+    {
+      href: '/referee',
+      label: 'Referee Panel',
+      icon: ClipboardCheck,
+      active: pathname.startsWith('/referee'),
+    },
+    {
+      href: '/admin',
+      label: 'Admin Console',
+      icon: Shield,
+      active: pathname.startsWith('/admin'),
+    },
   ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md dark:border-slate-800 dark:bg-slate-950/85">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-sm">
-            <Trophy className="h-5 w-5" />
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0E143D]/85 backdrop-blur-xl">
+      <div className="mx-auto flex h-15 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="flex min-w-0 items-center gap-2.5 group">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[#DCE6F7] transition-transform duration-150 group-hover:scale-105">
+            <Trophy className="h-4 w-4" />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-white sm:text-base">
+            <p className="truncate text-sm font-semibold tracking-tight text-white">
               {sportsDayName ?? 'Rungbhoomi'}
             </p>
-            <p className="hidden text-[11px] font-medium text-slate-500 sm:block">
-              College Sports Day Management
+            <p className="hidden text-[11px] text-[var(--fg-muted)] sm:block">
+              College Sports Day Live Center
             </p>
           </div>
         </Link>
 
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="flex items-center gap-1.5">
           {navLinks.map((item) => {
             const Icon = item.icon;
             return (
@@ -46,13 +76,13 @@ export function Navbar({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors sm:px-3 sm:text-sm',
+                  'inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all',
                   item.active
-                    ? 'bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
+                    ? 'bg-[#DCE6F7] text-[#101642] shadow-xs'
+                    : 'border border-white/10 bg-white/5 text-[#C5D0EC] hover:bg-white/10 hover:text-white'
                 )}
               >
-                <Icon className="h-4 w-4" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="hidden md:inline">{item.label}</span>
                 <span className="md:hidden">{item.label.split(' ')[0]}</span>
               </Link>
@@ -61,32 +91,32 @@ export function Navbar({
 
           {realtimeStatus ? (
             <div
-              title={
-                realtimeStatus === 'connected'
-                  ? 'Connected to Supabase Realtime'
-                  : realtimeStatus === 'unconfigured'
-                    ? 'Realtime awaiting Supabase anon key'
-                    : 'Connecting to live stream'
-              }
+              role="status"
+              aria-live="polite"
+              title={`Realtime status: ${getRealtimeLabel(realtimeStatus)}`}
               className={cn(
-                'ml-1 hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex',
+                'ml-1 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold',
                 realtimeStatus === 'connected' &&
-                  'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/30 dark:bg-emerald-950/60 dark:text-emerald-300',
-                realtimeStatus === 'reconnecting' &&
-                  'bg-amber-50 text-amber-700 ring-1 ring-amber-500/30',
-                realtimeStatus === 'connecting' &&
-                  'bg-slate-100 text-slate-600',
-                realtimeStatus === 'unconfigured' &&
-                  'bg-slate-100 text-slate-500'
+                  'border-emerald-400/30 bg-emerald-400/15 text-emerald-200',
+                realtimeStatus === 'disconnected' &&
+                  'border-rose-400/35 bg-[#F44336]/20 text-rose-200',
+                (realtimeStatus === 'reconnecting' ||
+                  realtimeStatus === 'connecting' ||
+                  realtimeStatus === 'unconfigured') &&
+                  'border-sky-300/30 bg-sky-400/15 text-sky-200'
               )}
             >
-              <Radio
-                className={cn(
-                  'h-3 w-3',
-                  realtimeStatus === 'connected' && 'animate-pulse text-emerald-600'
-                )}
-              />
-              <span>{realtimeStatus === 'connected' ? 'LIVE SYNC' : realtimeStatus === 'unconfigured' ? 'API MODE' : 'SYNCING'}</span>
+              {realtimeStatus === 'disconnected' ? (
+                <WifiOff className="h-3 w-3 shrink-0" />
+              ) : (
+                <Radio
+                  className={cn(
+                    'h-3 w-3 shrink-0',
+                    realtimeStatus === 'connected' && 'animate-pulse'
+                  )}
+                />
+              )}
+              <span className="hidden sm:inline">{getRealtimeLabel(realtimeStatus)}</span>
             </div>
           ) : null}
         </nav>

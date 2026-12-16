@@ -1,17 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarClock, Plus, Sparkles, UserCheck, Ban } from 'lucide-react';
+import { CalendarClock, CalendarDays, Plus, Search, Sparkles, Ban } from 'lucide-react';
 import { useToast } from '@/components/providers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/feedback';
 import { Input, Label, Select } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { SegmentedTabs } from '@/components/ui/tabs';
 import { adminApi } from '@/lib/api';
 import type { GeneratedFixtureDraft, Match, Profile, SportEvent, Team } from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
+
+type MatchFilter = 'ALL' | 'UPCOMING' | 'LIVE' | 'COMPLETED';
 
 export function AdminMatchesFixturesPanel({
   events,
@@ -27,7 +40,9 @@ export function AdminMatchesFixturesPanel({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Manual Match Dialog
+  const [statusFilter, setStatusFilter] = useState<MatchFilter>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
   const [matchDialogOpen, setMatchDialogOpen] = useState(false);
   const [matchForm, setMatchForm] = useState(() => ({
     eventId: events[0]?.id ?? '',
@@ -39,7 +54,6 @@ export function AdminMatchesFixturesPanel({
     venue: events[0]?.venue ?? '',
   }));
 
-  // Fixture Generator Dialog
   const [fixtureDialogOpen, setFixtureDialogOpen] = useState(false);
   const [fixtureConfig, setFixtureConfig] = useState(() => ({
     eventId: events[0]?.id ?? '',
@@ -50,7 +64,6 @@ export function AdminMatchesFixturesPanel({
   }));
   const [previewDrafts, setPreviewDrafts] = useState<GeneratedFixtureDraft[]>([]);
 
-  // Reschedule / Edit Dialog
   const [editingMatch, setEditingMatch] = useState<Match | null>(null);
   const [editForm, setEditForm] = useState({
     scheduledAt: '',
@@ -60,6 +73,21 @@ export function AdminMatchesFixturesPanel({
   });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
+
+  const filteredMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return matches.filter((m) => {
+      if (statusFilter !== 'ALL' && m.status !== statusFilter) return false;
+      if (q) {
+        const hay = [m.event?.name, m.team_a?.name, m.team_b?.name, m.round_name, m.venue]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [matches, statusFilter, searchQuery]);
 
   const createMatchMutation = useMutation({
     mutationFn: () =>
@@ -153,13 +181,13 @@ export function AdminMatchesFixturesPanel({
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? 'TBD (Winner)';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Match Schedule & Fixture Generator
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
+            Match Schedule &amp; Fixture Generator
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--fg-muted)]">
             Create matches manually, generate tournament brackets, assign referees, or reschedule.
           </p>
         </div>
@@ -178,7 +206,7 @@ export function AdminMatchesFixturesPanel({
               setFixtureDialogOpen(true);
             }}
           >
-            <Sparkles className="h-4 w-4 text-emerald-600" />
+            <Sparkles className="h-4 w-4 text-emerald-500" />
             Generate Fixtures
           </Button>
           <Button
@@ -199,22 +227,170 @@ export function AdminMatchesFixturesPanel({
         </div>
       </div>
 
-      {/* Matches List */}
-      <div className="space-y-3">
-        {matches.length === 0 ? (
-          <Card>
-            <CardContent className="p-8 text-center text-sm text-slate-500">
-              No matches scheduled yet. Create a match manually or run the fixture generator.
-            </CardContent>
-          </Card>
-        ) : (
-          matches.map((m) => (
-            <Card key={m.id}>
-              <CardContent className="flex flex-col justify-between gap-4 p-4 lg:flex-row lg:items-center">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="secondary">{m.event?.name}</Badge>
-                    <Badge variant="outline">{m.round_name}</Badge>
+      {/* Filter & Search Toolbar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <SegmentedTabs
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { id: 'ALL', label: 'All', count: matches.length },
+            {
+              id: 'UPCOMING',
+              label: 'Upcoming',
+              count: matches.filter((m) => m.status === 'UPCOMING').length,
+            },
+            {
+              id: 'LIVE',
+              label: 'Live',
+              count: matches.filter((m) => m.status === 'LIVE').length,
+            },
+            {
+              id: 'COMPLETED',
+              label: 'Completed',
+              count: matches.filter((m) => m.status === 'COMPLETED').length,
+            },
+          ]}
+        />
+
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--fg-muted)]" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search matches..."
+            className="pl-9"
+          />
+        </div>
+      </div>
+
+      {filteredMatches.length === 0 ? (
+        <EmptyState
+          icon={CalendarDays}
+          title="No matches found"
+          description="Create a match manually, run the fixture generator, or adjust your search filter."
+        />
+      ) : (
+        <>
+          {/* Desktop Data Table */}
+          <TableContainer className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <tr>
+                  <TableHead>Matchup</TableHead>
+                  <TableHead>Event / Round</TableHead>
+                  <TableHead>Schedule &amp; Venue</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Assigned Referee</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {filteredMatches.map((m) => (
+                  <TableRow key={m.id}>
+                    <TableCell>
+                      <p className="font-semibold text-[var(--fg)]">
+                        {m.team_a?.name ?? 'TBD'} vs {m.team_b?.name ?? 'TBD'}
+                      </p>
+                      {m.status !== 'UPCOMING' ? (
+                        <p className="font-mono text-xs text-emerald-600 dark:text-emerald-400">
+                          Score: {m.score_a} - {m.score_b}
+                        </p>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-medium text-[var(--fg)]">{m.event?.name}</p>
+                      <p className="text-xs text-[var(--fg-muted)]">{m.round_name}</p>
+                    </TableCell>
+                    <TableCell>
+                      <p className="font-mono text-xs text-[var(--fg)]">
+                        {formatDateTime(m.scheduled_at)}
+                      </p>
+                      <p className="text-xs text-[var(--fg-muted)]">{m.venue}</p>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={
+                          m.status === 'LIVE'
+                            ? 'live'
+                            : m.status === 'COMPLETED'
+                              ? 'completed'
+                              : m.status === 'CANCELLED'
+                                ? 'cancelled'
+                                : 'upcoming'
+                        }
+                      >
+                        {m.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="w-48">
+                      <Select
+                        className="h-8 text-xs"
+                        disabled={m.status === 'COMPLETED' || m.status === 'CANCELLED'}
+                        value={m.referee_id ?? ''}
+                        onChange={(e) =>
+                          assignRefereeMutation.mutate({
+                            matchId: m.id,
+                            refereeId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Unassigned</option>
+                        {referees
+                          .filter((r) => r.is_active)
+                          .map((ref) => (
+                            <option key={ref.id} value={ref.id}>
+                              {ref.full_name}
+                            </option>
+                          ))}
+                      </Select>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {m.status !== 'COMPLETED' && m.status !== 'CANCELLED' ? (
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingMatch(m);
+                              setEditForm({
+                                scheduledAt: new Date(m.scheduled_at).toISOString().slice(0, 16),
+                                venue: m.venue,
+                                roundName: m.round_name,
+                                refereeId: m.referee_id ?? '',
+                              });
+                            }}
+                          >
+                            <CalendarClock className="h-3.5 w-3.5" />
+                            Edit
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            title="Cancel match"
+                            onClick={() => cancelMatchMutation.mutate(m.id)}
+                          >
+                            <Ban className="h-3.5 w-3.5 text-rose-500" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-[var(--fg-muted)]">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {/* Mobile Responsive Card List */}
+          <div className="space-y-3 md:hidden">
+            {filteredMatches.map((m) => (
+              <Card key={m.id}>
+                <CardContent className="space-y-3 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--fg-muted)]">
+                      {m.event?.name} · {m.round_name}
+                    </span>
                     <Badge
                       variant={
                         m.status === 'LIVE'
@@ -229,78 +405,68 @@ export function AdminMatchesFixturesPanel({
                       {m.status}
                     </Badge>
                   </div>
-                  <p className="text-base font-bold text-slate-900 dark:text-white">
-                    {m.team_a?.name ?? 'TBD'} <span className="text-slate-400">vs</span>{' '}
-                    {m.team_b?.name ?? 'TBD'}
-                    {m.status !== 'UPCOMING' ? (
-                      <span className="ml-3 font-mono text-emerald-600">
-                        ({m.score_a} - {m.score_b})
-                      </span>
-                    ) : null}
+                  <p className="text-sm font-semibold text-[var(--fg)]">
+                    {m.team_a?.name ?? 'TBD'} vs {m.team_b?.name ?? 'TBD'}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[var(--fg-muted)]">
                     {formatDateTime(m.scheduled_at)} · {m.venue}
                   </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <UserCheck className="h-4 w-4 text-slate-400" />
-                    <Select
-                      className="h-9 w-44 text-xs"
-                      disabled={m.status === 'COMPLETED' || m.status === 'CANCELLED'}
-                      value={m.referee_id ?? ''}
-                      onChange={(e) =>
-                        assignRefereeMutation.mutate({
-                          matchId: m.id,
-                          refereeId: e.target.value || null,
-                        })
-                      }
-                    >
-                      <option value="">Unassigned Referee</option>
-                      {referees
-                        .filter((r) => r.is_active)
-                        .map((ref) => (
-                          <option key={ref.id} value={ref.id}>
-                            {ref.full_name}
-                          </option>
-                        ))}
-                    </Select>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="min-w-0 flex-1">
+                      <Select
+                        className="h-8 text-xs"
+                        disabled={m.status === 'COMPLETED' || m.status === 'CANCELLED'}
+                        value={m.referee_id ?? ''}
+                        onChange={(e) =>
+                          assignRefereeMutation.mutate({
+                            matchId: m.id,
+                            refereeId: e.target.value || null,
+                          })
+                        }
+                      >
+                        <option value="">Unassigned</option>
+                        {referees
+                          .filter((r) => r.is_active)
+                          .map((ref) => (
+                            <option key={ref.id} value={ref.id}>
+                              {ref.full_name}
+                            </option>
+                          ))}
+                      </Select>
+                    </div>
+                    {m.status !== 'COMPLETED' && m.status !== 'CANCELLED' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingMatch(m);
+                            setEditForm({
+                              scheduledAt: new Date(m.scheduled_at).toISOString().slice(0, 16),
+                              venue: m.venue,
+                              roundName: m.round_name,
+                              refereeId: m.referee_id ?? '',
+                            });
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          onClick={() => cancelMatchMutation.mutate(m.id)}
+                        >
+                          <Ban className="h-3.5 w-3.5 text-rose-500" />
+                        </Button>
+                      </>
+                    ) : null}
                   </div>
-
-                  {m.status !== 'COMPLETED' && m.status !== 'CANCELLED' ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setEditingMatch(m);
-                          setEditForm({
-                            scheduledAt: new Date(m.scheduled_at).toISOString().slice(0, 16),
-                            venue: m.venue,
-                            roundName: m.round_name,
-                            refereeId: m.referee_id ?? '',
-                          });
-                        }}
-                      >
-                        <CalendarClock className="h-3.5 w-3.5" />
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => cancelMatchMutation.mutate(m.id)}
-                      >
-                        <Ban className="h-3.5 w-3.5 text-rose-500" />
-                      </Button>
-                    </>
-                  ) : null}
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* Create Match Dialog */}
       <Dialog
@@ -398,7 +564,7 @@ export function AdminMatchesFixturesPanel({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label>Scheduled Date & Time</Label>
+              <Label>Scheduled Date &amp; Time</Label>
               <Input
                 type="datetime-local"
                 required
@@ -449,7 +615,7 @@ export function AdminMatchesFixturesPanel({
             />
           </div>
           <div className="space-y-1.5">
-            <Label>Scheduled Date & Time</Label>
+            <Label>Scheduled Date &amp; Time</Label>
             <Input
               type="datetime-local"
               required
@@ -476,12 +642,12 @@ export function AdminMatchesFixturesPanel({
         </form>
       </Dialog>
 
-      {/* Automatic Fixture Generator Dialog (with Manual Edit Before Publish) */}
+      {/* Automatic Fixture Generator Dialog */}
       <Dialog
         open={fixtureDialogOpen}
         onClose={() => setFixtureDialogOpen(false)}
         title="Automatic Fixture Generator"
-        description="Preview generated brackets using teams registered in the event, edit rounds/venues/referees, and then publish."
+        description="Preview generated brackets using registered event teams, customize rounds or referees, and publish."
         maxWidthClass="max-w-2xl"
       >
         <div className="space-y-4">
@@ -533,7 +699,7 @@ export function AdminMatchesFixturesPanel({
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <label className="flex items-center gap-2 text-xs text-[var(--fg-muted)]">
             <input
               type="checkbox"
               checked={fixtureConfig.replaceUpcoming}
@@ -550,27 +716,27 @@ export function AdminMatchesFixturesPanel({
             disabled={previewFixturesMutation.isPending}
             onClick={() => previewFixturesMutation.mutate()}
           >
-            <Sparkles className="h-4 w-4 text-emerald-600" />
+            <Sparkles className="h-4 w-4 text-emerald-500" />
             {previewFixturesMutation.isPending ? 'Generating...' : 'Generate Draft Preview'}
           </Button>
 
           {previewDrafts.length > 0 ? (
-            <div className="space-y-2.5 border-t border-slate-200 pt-4 dark:border-slate-800">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            <div className="space-y-2.5 border-t border-[var(--border)] pt-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
                 Editable Draft Fixtures ({previewDrafts.length})
               </p>
               <div className="max-h-72 space-y-2 overflow-y-auto pr-1">
                 {previewDrafts.map((draft, idx) => (
                   <div
                     key={draft.id}
-                    className="grid gap-2 rounded-xl border border-slate-200 p-3 text-xs dark:border-slate-800 sm:grid-cols-[1fr_130px_150px]"
+                    className="grid gap-2 rounded-lg border border-[var(--border)] p-3 text-xs sm:grid-cols-[1fr_130px_150px]"
                   >
                     <div>
-                      <p className="font-bold text-slate-900 dark:text-white">
+                      <p className="font-semibold text-[var(--fg)]">
                         #{draft.match_number} · {teamName(draft.team_a_id)} vs{' '}
                         {teamName(draft.team_b_id)}
                       </p>
-                      <p className="text-slate-500">{formatDateTime(draft.scheduled_at)}</p>
+                      <p className="text-[var(--fg-muted)]">{formatDateTime(draft.scheduled_at)}</p>
                     </div>
                     <Input
                       className="h-8 text-xs"

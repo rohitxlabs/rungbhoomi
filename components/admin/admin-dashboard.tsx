@@ -17,15 +17,16 @@ import {
   Users,
 } from 'lucide-react';
 import { useToast } from '@/components/providers';
+import { Footer } from '@/components/shared/footer';
 import { Navbar } from '@/components/shared/navbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Alert, Skeleton } from '@/components/ui/feedback';
+import { Alert, EmptyState, Skeleton, StatCard } from '@/components/ui/feedback';
 import { Input, Label } from '@/components/ui/input';
 import { adminApi, ApiError, authApi } from '@/lib/api';
 import { useRealtimeSportsSync } from '@/lib/supabase-realtime';
-import { formatTimeOnly } from '@/lib/utils';
+import { cn, formatTimeOnly } from '@/lib/utils';
 import { AdminEventsTeamsPanel } from './admin-events-teams';
 import { AdminMatchesFixturesPanel } from './admin-matches-fixtures';
 import { AdminRefereesPanel } from './admin-referees';
@@ -39,7 +40,9 @@ export function AdminDashboard() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
-  const realtimeStatus = useRealtimeSportsSync([['admin']], 'admin-console-live');
+  const realtimeStatus = useRealtimeSportsSync([['admin']], 'admin-console-live', {
+    scope: 'admin',
+  });
 
   const dashboardQuery = useQuery({
     queryKey: ['admin', 'dashboard'],
@@ -128,70 +131,72 @@ export function AdminDashboard() {
     { id: 'matches', label: 'Matches & Fixtures', icon: CalendarDays },
     { id: 'referees', label: 'Referees', icon: UserCheck },
     { id: 'results', label: 'Results & Logs', icon: ClipboardList },
-    { id: 'settings', label: 'Sports Day Settings', icon: Settings },
+    { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen flex-col bg-[var(--bg)]">
       <Navbar
         realtimeStatus={realtimeStatus}
         sportsDayName={dash?.settings?.sports_day_name}
       />
 
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[240px_1fr] lg:px-8">
+      <div className="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[232px_1fr] lg:px-8">
         {/* Sidebar Navigation */}
         <aside className="space-y-3">
-          <Card>
-            <CardContent className="p-3">
-              <div className="mb-3 flex items-center gap-2.5 px-2 py-1.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950">
-                  <Shield className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
-                    Admin Control
-                  </p>
-                  <p className="text-[11px] text-slate-500">Full Access</p>
-                </div>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-xs lg:sticky lg:top-20">
+            <div className="mb-2 flex items-center gap-2.5 border-b border-[var(--border)] px-2 pb-2.5">
+              <div className="flex h-7 w-7 items-center justify-center rounded-md bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950">
+                <Shield className="h-3.5 w-3.5" />
               </div>
-
-              <nav className="flex flex-row gap-1 overflow-x-auto lg:flex-col">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setActiveTab(item.id)}
-                      className={`flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition-colors cursor-pointer sm:text-sm ${
-                        active
-                          ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </nav>
-
-              <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-                <Button variant="ghost" size="sm" className="w-full justify-start" onClick={handleLogout}>
-                  <LogOut className="h-4 w-4" />
-                  Sign Out
-                </Button>
+              <div>
+                <p className="text-xs font-semibold text-[var(--fg)]">Admin Console</p>
+                <p className="text-[11px] text-[var(--fg-muted)]">Control Plane</p>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+
+            <nav className="flex flex-row gap-1 overflow-x-auto lg:flex-col">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={cn(
+                      'flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium transition-colors cursor-pointer',
+                      active
+                        ? 'bg-[var(--surface-subtle)] text-[var(--fg)] ring-1 ring-[var(--border)]'
+                        : 'text-[var(--fg-muted)] hover:bg-[var(--surface-subtle)]/60 hover:text-[var(--fg)]'
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="mt-3 hidden border-t border-[var(--border)] pt-2.5 lg:block">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start"
+                onClick={handleLogout}
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </Button>
+            </div>
+          </div>
         </aside>
 
         {/* Main Workspace */}
         <main className="min-w-0 space-y-6">
           {dashboardQuery.isLoading ? (
             <div className="space-y-4">
-              <Skeleton className="h-32" />
+              <Skeleton className="h-28" />
               <Skeleton className="h-64" />
             </div>
           ) : dashboardQuery.isError ? (
@@ -202,66 +207,82 @@ export function AdminDashboard() {
 
           {!dashboardQuery.isLoading && dash && activeTab === 'overview' ? (
             <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h1 className="text-xl font-semibold tracking-tight text-[var(--fg)]">
+                    Tournament Overview
+                  </h1>
+                  <p className="text-xs text-[var(--fg-muted)]">
+                    Live telemetry across all active venues, matches, and officials.
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" className="lg:hidden" onClick={handleLogout}>
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </Button>
+              </div>
+
               {/* Summary Cards */}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-                {[
-                  { label: 'Events', value: dash.overview.totalEvents, accent: 'text-slate-900 dark:text-white' },
-                  { label: 'Teams', value: dash.overview.totalTeams, accent: 'text-slate-900 dark:text-white' },
-                  { label: 'Matches', value: dash.overview.totalMatches, accent: 'text-slate-900 dark:text-white' },
-                  { label: 'Live', value: dash.overview.liveMatches, accent: 'text-rose-600' },
-                  { label: 'Upcoming', value: dash.overview.upcomingMatches, accent: 'text-amber-600' },
-                  { label: 'Completed', value: dash.overview.completedMatches, accent: 'text-emerald-600' },
-                  { label: 'Referees', value: dash.overview.totalReferees, accent: 'text-sky-600' },
-                ].map((stat) => (
-                  <Card key={stat.label}>
-                    <CardContent className="p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                        {stat.label}
-                      </p>
-                      <p className={`mt-1 font-mono text-2xl font-extrabold tabular-nums ${stat.accent}`}>
-                        {stat.value}
-                      </p>
-                    </CardContent>
-                  </Card>
-                ))}
+                <StatCard label="Events" value={dash.overview.totalEvents} />
+                <StatCard label="Teams" value={dash.overview.totalTeams} />
+                <StatCard label="Matches" value={dash.overview.totalMatches} />
+                <StatCard
+                  label="Live"
+                  value={dash.overview.liveMatches}
+                  accentClass="text-rose-600 dark:text-rose-400"
+                />
+                <StatCard
+                  label="Upcoming"
+                  value={dash.overview.upcomingMatches}
+                  accentClass="text-amber-600 dark:text-amber-300"
+                />
+                <StatCard
+                  label="Completed"
+                  value={dash.overview.completedMatches}
+                  accentClass="text-emerald-600 dark:text-emerald-400"
+                />
+                <StatCard label="Referees" value={dash.overview.totalReferees} />
               </div>
 
               {/* Daily Activity Summary */}
               <Card>
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Activity className="h-4 w-4 text-emerald-600" />
+                <CardHeader className="border-b border-[var(--border)]">
+                  <CardTitle className="flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-emerald-500" />
                     Daily Activity Summary ({dash.dailySummary.date})
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="grid gap-3 sm:grid-cols-5">
-                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
-                    <p className="text-xs text-slate-500">Scheduled Today</p>
-                    <p className="mt-1 font-mono text-xl font-bold">
+                <CardContent className="grid gap-3 pt-4 sm:grid-cols-5">
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/50 p-3">
+                    <p className="text-[11px] text-[var(--fg-muted)]">Scheduled Today</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
                       {dash.dailySummary.eventsScheduledToday}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950">
-                    <p className="text-xs text-slate-500">Events Completed</p>
-                    <p className="mt-1 font-mono text-xl font-bold">
+                  <div className="rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/50 p-3">
+                    <p className="text-[11px] text-[var(--fg-muted)]">Events Completed</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums">
                       {dash.dailySummary.eventsCompletedToday}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-rose-50/70 p-3 dark:bg-rose-950/30">
-                    <p className="text-xs text-rose-700 dark:text-rose-300">Currently Live</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-rose-600">
+                  <div className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3">
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400">Currently Live</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                       {dash.dailySummary.matchesCurrentlyLive}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-amber-50/70 p-3 dark:bg-amber-950/30">
-                    <p className="text-xs text-amber-700 dark:text-amber-300">Upcoming</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-amber-600">
+                  <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300">Upcoming</p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-amber-600 dark:text-amber-300">
                       {dash.dailySummary.upcomingMatches}
                     </p>
                   </div>
-                  <div className="rounded-xl bg-emerald-50/70 p-3 dark:bg-emerald-950/30">
-                    <p className="text-xs text-emerald-700 dark:text-emerald-300">Results Today</p>
-                    <p className="mt-1 font-mono text-xl font-bold text-emerald-600">
+                  <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3">
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                      Results Today
+                    </p>
+                    <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {dash.dailySummary.resultsSubmittedToday}
                     </p>
                   </div>
@@ -271,44 +292,49 @@ export function AdminDashboard() {
               {/* Live Monitoring */}
               <section className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <h2 className="text-base font-semibold tracking-tight text-[var(--fg)]">
                     Live Match Monitoring ({dash.liveMonitoring.length})
                   </h2>
-                  <span className="text-xs text-slate-500">Updates automatically</span>
+                  <span className="text-xs text-[var(--fg-muted)]">Real-time sync active</span>
                 </div>
 
                 {dash.liveMonitoring.length === 0 ? (
-                  <Card>
-                    <CardContent className="p-8 text-center text-sm text-slate-500">
-                      No matches are currently LIVE. Assign referees and have them start scheduled matches.
-                    </CardContent>
-                  </Card>
+                  <EmptyState
+                    icon={Activity}
+                    title="No live matches running"
+                    description="Assign referees to upcoming matches and they will appear here once started."
+                  />
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {dash.liveMonitoring.map((m) => (
                       <Card key={m.id} className="border-rose-500/30">
                         <CardContent className="p-5">
                           <div className="mb-3 flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
+                            <span className="text-xs font-medium text-[var(--fg-muted)]">
                               {m.event?.name} · {m.round_name}
                             </span>
-                            <Badge variant="live">LIVE</Badge>
+                            <Badge variant="live">
+                              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-rose-500" />
+                              LIVE
+                            </Badge>
                           </div>
-                          <div className="flex items-center justify-between rounded-xl bg-slate-50 p-3.5 dark:bg-slate-950">
-                            <span className="font-semibold">{m.team_a?.name}</span>
-                            <span className="font-mono text-2xl font-extrabold">
+                          <div className="flex items-center justify-between rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/60 p-3.5">
+                            <span className="truncate text-sm font-semibold">{m.team_a?.name}</span>
+                            <span className="px-3 font-mono text-xl font-bold tabular-nums">
                               {m.score_a} - {m.score_b}
                             </span>
-                            <span className="font-semibold">{m.team_b?.name}</span>
+                            <span className="truncate text-right text-sm font-semibold">
+                              {m.team_b?.name}
+                            </span>
                           </div>
-                          <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-slate-500">
+                          <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-[var(--fg-muted)]">
                             <span className="inline-flex items-center gap-1">
                               <Users className="h-3.5 w-3.5" />
                               Ref: {m.referee?.full_name ?? 'Unassigned'}
                             </span>
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="h-3.5 w-3.5" />
-                              {m.venue} · Started {formatTimeOnly(m.started_at)}
+                              {m.venue} · {formatTimeOnly(m.started_at)}
                             </span>
                           </div>
                         </CardContent>
@@ -346,10 +372,10 @@ export function AdminDashboard() {
 
           {activeTab === 'settings' ? (
             <Card>
-              <CardHeader>
+              <CardHeader className="border-b border-[var(--border)]">
                 <CardTitle>College Sports Day Settings</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-5">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -385,7 +411,10 @@ export function AdminDashboard() {
                         required
                         value={settingsForm.editionYear}
                         onChange={(e) =>
-                          setSettingsDraft({ ...settingsForm, editionYear: Number(e.target.value) })
+                          setSettingsDraft({
+                            ...settingsForm,
+                            editionYear: Number(e.target.value),
+                          })
                         }
                       />
                     </div>
@@ -408,6 +437,8 @@ export function AdminDashboard() {
           ) : null}
         </main>
       </div>
+
+      <Footer sportsDayName={dash?.settings?.sports_day_name} />
     </div>
   );
 }

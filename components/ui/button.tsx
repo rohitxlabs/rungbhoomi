@@ -3,22 +3,28 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/70 focus-visible:ring-offset-2 cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3FF]/70 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] cursor-pointer select-none',
   {
     variants: {
       variant: {
-        default: 'bg-slate-900 text-white hover:bg-slate-800 shadow-sm dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400',
-        primary: 'bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm',
-        destructive: 'bg-rose-600 text-white hover:bg-rose-500 shadow-sm',
-        outline: 'border border-slate-200 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100 dark:hover:bg-slate-900',
-        secondary: 'bg-slate-100 text-slate-900 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700',
-        ghost: 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
+        default:
+          'bg-[#DCE6F7] text-[#101642] hover:bg-white shadow-sm font-semibold',
+        primary:
+          'bg-[#DCE6F7] text-[#101642] hover:bg-white shadow-sm font-semibold',
+        destructive:
+          'bg-[#F44336] text-white hover:bg-[#e53935] shadow-sm font-semibold',
+        outline:
+          'border border-[var(--border)] bg-[var(--surface)]/80 text-[var(--fg)] hover:bg-[var(--surface-subtle)] hover:border-[var(--border-strong)]',
+        secondary:
+          'bg-[var(--surface-subtle)] text-[var(--fg)] hover:bg-[var(--surface-muted)] border border-white/5',
+        ghost:
+          'text-[var(--fg-muted)] hover:bg-white/10 hover:text-[var(--fg)]',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-8 rounded-md px-3 text-xs',
-        lg: 'h-12 rounded-xl px-6 text-base font-semibold',
-        icon: 'h-10 w-10',
+        default: 'h-9 px-3.5 py-2',
+        sm: 'h-8 rounded-lg px-2.5 text-xs',
+        lg: 'h-11 rounded-xl px-5 text-sm font-semibold',
+        icon: 'h-9 w-9 rounded-full',
       },
     },
     defaultVariants: {

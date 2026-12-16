@@ -2,12 +2,13 @@
 
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Calendar, MapPin, Plus, Trash2, Users } from 'lucide-react';
+import { Calendar, MapPin, Plus, Trash2, Trophy, Users } from 'lucide-react';
 import { useToast } from '@/components/providers';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/feedback';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { adminApi } from '@/lib/api';
 import type { SportEvent, Team } from '@/lib/types';
@@ -23,7 +24,6 @@ export function AdminEventsTeamsPanel({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Event form state
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [eventForm, setEventForm] = useState({
     name: '',
@@ -37,7 +37,6 @@ export function AdminEventsTeamsPanel({
     venue: '',
   });
 
-  // Team form state
   const [teamDialogOpen, setTeamDialogOpen] = useState(false);
   const [teamForm, setTeamForm] = useState({
     name: '',
@@ -46,7 +45,6 @@ export function AdminEventsTeamsPanel({
     description: '',
   });
 
-  // Assign teams to event dialog
   const [assignEvent, setAssignEvent] = useState<SportEvent | null>(null);
   const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
 
@@ -131,8 +129,10 @@ export function AdminEventsTeamsPanel({
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Sports Events</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
+              Sports Events ({events.length})
+            </h2>
+            <p className="text-xs text-[var(--fg-muted)]">
               Configure scoring format, tournament structure, date, and venue.
             </p>
           </div>
@@ -142,119 +142,127 @@ export function AdminEventsTeamsPanel({
           </Button>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2">
-          {events.map((ev) => {
-            const registeredTeams = ev.event_teams ?? [];
-            return (
-              <Card key={ev.id}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="secondary">{ev.category}</Badge>
-                        <Badge
-                          variant={
-                            ev.status === 'LIVE'
-                              ? 'live'
-                              : ev.status === 'COMPLETED'
-                                ? 'completed'
-                                : 'upcoming'
-                          }
-                        >
-                          {ev.status}
-                        </Badge>
+        {events.length === 0 ? (
+          <EmptyState
+            icon={Trophy}
+            title="No events created yet"
+            description="Create your first sport event to register teams and generate match fixtures."
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {events.map((ev) => {
+              const registeredTeams = ev.event_teams ?? [];
+              return (
+                <Card key={ev.id}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="secondary">{ev.category}</Badge>
+                          <Badge
+                            variant={
+                              ev.status === 'LIVE'
+                                ? 'live'
+                                : ev.status === 'COMPLETED'
+                                  ? 'completed'
+                                  : 'upcoming'
+                            }
+                          >
+                            {ev.status}
+                          </Badge>
+                        </div>
+                        <CardTitle className="mt-2 text-base">{ev.name}</CardTitle>
                       </div>
-                      <CardTitle className="mt-2 text-base">{ev.name}</CardTitle>
-                    </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      title="Delete event"
-                      onClick={() => deleteEventMutation.mutate(ev.id)}
-                    >
-                      <Trash2 className="h-4 w-4 text-rose-500" />
-                    </Button>
-                  </div>
-                </CardHeader>
-
-                <CardContent className="space-y-3 text-xs">
-                  <div className="flex flex-wrap gap-3 text-slate-500">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {formatDateOnly(ev.event_date)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {ev.venue}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant="outline">{ev.event_type}</Badge>
-                    <Badge variant="outline">{ev.tournament_format}</Badge>
-                    <Badge variant="outline">{SCORING_TYPE_LABELS[ev.scoring_type]}</Badge>
-                  </div>
-
-                  <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        Registered Teams ({registeredTeams.length}/{ev.max_participants})
-                      </span>
                       <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setAssignEvent(ev);
-                          setSelectedTeamIds([]);
-                        }}
+                        size="icon"
+                        variant="ghost"
+                        title="Delete event"
+                        onClick={() => deleteEventMutation.mutate(ev.id)}
                       >
-                        <Users className="h-3.5 w-3.5" />
-                        Add Teams
+                        <Trash2 className="h-4 w-4 text-rose-500" />
                       </Button>
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {registeredTeams.length === 0 ? (
-                        <span className="text-slate-400">No teams added yet</span>
-                      ) : (
-                        registeredTeams.map((et) => (
-                          <span
-                            key={et.team_id}
-                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                          >
-                            {et.team?.name}
-                            <button
-                              type="button"
-                              aria-label={`Remove ${et.team?.name}`}
-                              className="ml-0.5 text-slate-400 hover:text-rose-600 cursor-pointer"
-                              onClick={() =>
-                                removeTeamFromEventMutation.mutate({
-                                  eventId: ev.id,
-                                  teamId: et.team_id,
-                                })
-                              }
-                            >
-                              ×
-                            </button>
-                          </span>
-                        ))
-                      )}
+                  </CardHeader>
+
+                  <CardContent className="space-y-3 text-xs">
+                    <div className="flex flex-wrap gap-3 text-[var(--fg-muted)]">
+                      <span className="inline-flex items-center gap-1">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {formatDateOnly(ev.event_date)}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5" />
+                        {ev.venue}
+                      </span>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="outline">{ev.event_type}</Badge>
+                      <Badge variant="outline">{ev.tournament_format}</Badge>
+                      <Badge variant="outline">{SCORING_TYPE_LABELS[ev.scoring_type]}</Badge>
+                    </div>
+
+                    <div className="border-t border-[var(--border)] pt-3">
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="font-medium text-[var(--fg)]">
+                          Registered Teams ({registeredTeams.length}/{ev.max_participants})
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setAssignEvent(ev);
+                            setSelectedTeamIds([]);
+                          }}
+                        >
+                          <Users className="h-3.5 w-3.5" />
+                          Add Teams
+                        </Button>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {registeredTeams.length === 0 ? (
+                          <span className="text-[var(--fg-muted)]">No teams added yet</span>
+                        ) : (
+                          registeredTeams.map((et) => (
+                            <span
+                              key={et.team_id}
+                              className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-1 text-xs font-medium text-[var(--fg)]"
+                            >
+                              {et.team?.name}
+                              <button
+                                type="button"
+                                aria-label={`Remove ${et.team?.name}`}
+                                className="ml-0.5 text-[var(--fg-muted)] hover:text-rose-500 cursor-pointer"
+                                onClick={() =>
+                                  removeTeamFromEventMutation.mutate({
+                                    eventId: ev.id,
+                                    teamId: et.team_id,
+                                  })
+                                }
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Teams Section */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              Teams & Houses ({teams.length})
+            <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
+              Teams &amp; Houses ({teams.length})
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[var(--fg-muted)]">
               Create participating houses, department squads, or individual athletes.
             </p>
           </div>
@@ -264,38 +272,45 @@ export function AdminEventsTeamsPanel({
           </Button>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {teams.map((team) => (
-            <Card key={team.id}>
-              <CardContent className="flex items-start justify-between gap-2 p-4">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    {team.short_code ? (
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        {team.short_code}
-                      </span>
+        {teams.length === 0 ? (
+          <EmptyState
+            icon={Users}
+            title="No teams created yet"
+            description="Create teams or houses to assign them to sports events."
+          />
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {teams.map((team) => (
+              <Card key={team.id}>
+                <CardContent className="flex items-start justify-between gap-2 p-4">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      {team.short_code ? (
+                        <span className="rounded border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--fg)]">
+                          {team.short_code}
+                        </span>
+                      ) : null}
+                      <p className="truncate text-sm font-semibold text-[var(--fg)]">{team.name}</p>
+                    </div>
+                    {team.department_or_house ? (
+                      <p className="mt-1 truncate text-xs text-[var(--fg-muted)]">
+                        {team.department_or_house}
+                      </p>
                     ) : null}
-                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                      {team.name}
-                    </p>
                   </div>
-                  {team.department_or_house ? (
-                    <p className="mt-1 truncate text-xs text-slate-500">
-                      {team.department_or_house}
-                    </p>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => deleteTeamMutation.mutate(team.id)}
-                  className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${team.name}`}
+                    onClick={() => deleteTeamMutation.mutate(team.id)}
+                    className="rounded p-1 text-[var(--fg-muted)] transition-colors hover:bg-rose-500/10 hover:text-rose-500 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Create Event Dialog */}
@@ -498,16 +513,16 @@ export function AdminEventsTeamsPanel({
               return (
                 <label
                   key={team.id}
-                  className={`flex items-center justify-between rounded-xl border p-3 text-sm ${
+                  className={`flex items-center justify-between rounded-lg border p-3 text-sm ${
                     alreadyAdded
-                      ? 'border-slate-100 bg-slate-50 opacity-60 dark:border-slate-800 dark:bg-slate-950'
-                      : 'border-slate-200 hover:bg-slate-50 cursor-pointer dark:border-slate-800'
+                      ? 'border-[var(--border)] bg-[var(--surface-subtle)] opacity-60'
+                      : 'border-[var(--border)] hover:bg-[var(--surface-subtle)]/60 cursor-pointer'
                   }`}
                 >
                   <span>
-                    <span className="font-semibold">{team.name}</span>
+                    <span className="font-medium">{team.name}</span>
                     {team.department_or_house ? (
-                      <span className="ml-2 text-xs text-slate-500">
+                      <span className="ml-2 text-xs text-[var(--fg-muted)]">
                         ({team.department_or_house})
                       </span>
                     ) : null}

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +13,6 @@ import { Alert } from '@/components/ui/feedback';
 import { Input, Label } from '@/components/ui/input';
 import { authApi } from '@/lib/api';
 import type { UserRole } from '@/lib/types';
-import { useState } from 'react';
 
 const loginSchema = z.object({
   identifier: z.string().min(2, 'Enter your username or email'),
@@ -52,35 +52,35 @@ export function StaffLoginForm({ expectedRole }: { expectedRole: UserRole }) {
   const isReferee = expectedRole === 'REFEREE';
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12 dark:bg-slate-950">
-      <div className="mb-6 w-full max-w-md">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[var(--bg)] px-4 py-12">
+      <div className="mb-5 w-full max-w-sm">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
         >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Public Sports Hub
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Live Hub
         </Link>
       </div>
 
-      <Card className="w-full max-w-md shadow-xl">
-        <CardHeader className="space-y-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-white">
+      <Card className="w-full max-w-sm shadow-sm">
+        <CardHeader className="space-y-3 border-b border-[var(--border)] pb-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--fg)]">
             {isReferee ? <ClipboardCheck className="h-5 w-5" /> : <Shield className="h-5 w-5" />}
           </div>
           <div>
-            <CardTitle className="text-xl">
-              {isReferee ? 'Referee Panel Login' : 'Admin Control Login'}
+            <CardTitle className="text-lg">
+              {isReferee ? 'Referee Panel Login' : 'Admin Console Login'}
             </CardTitle>
             <CardDescription className="mt-1">
               {isReferee
-                ? 'Sign in with your assigned referee username or email to manage matches.'
-                : 'Sign in with your administrator credentials to manage the sports day.'}
+                ? 'Sign in with your assigned referee username or email.'
+                : 'Sign in with your administrator credentials.'}
             </CardDescription>
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="pt-5">
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {serverError ? <Alert variant="error">{serverError}</Alert> : null}
 
@@ -90,11 +90,11 @@ export function StaffLoginForm({ expectedRole }: { expectedRole: UserRole }) {
                 id="identifier"
                 type="text"
                 autoComplete="username"
-                placeholder={isReferee ? 'e.g. ref_kabaddi or ref@college.edu' : 'admin@college.edu'}
+                placeholder={isReferee ? 'ref_kabaddi or ref@college.edu' : 'admin@college.edu'}
                 {...form.register('identifier')}
               />
               {form.formState.errors.identifier ? (
-                <p className="text-xs text-rose-600">{form.formState.errors.identifier.message}</p>
+                <p className="text-xs text-rose-500">{form.formState.errors.identifier.message}</p>
               ) : null}
             </div>
 
@@ -108,13 +108,13 @@ export function StaffLoginForm({ expectedRole }: { expectedRole: UserRole }) {
                 {...form.register('password')}
               />
               {form.formState.errors.password ? (
-                <p className="text-xs text-rose-600">{form.formState.errors.password.message}</p>
+                <p className="text-xs text-rose-500">{form.formState.errors.password.message}</p>
               ) : null}
             </div>
 
             <Button
               type="submit"
-              variant="primary"
+              variant="default"
               size="lg"
               className="w-full"
               disabled={form.formState.isSubmitting}

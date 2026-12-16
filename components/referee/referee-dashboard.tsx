@@ -18,29 +18,36 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useToast } from '@/components/providers';
+import { Footer } from '@/components/shared/footer';
 import { Navbar } from '@/components/shared/navbar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
-import { Alert, Skeleton } from '@/components/ui/feedback';
+import { Alert, EmptyState, Skeleton } from '@/components/ui/feedback';
 import { Input, Label } from '@/components/ui/input';
+import { SegmentedTabs } from '@/components/ui/tabs';
 import { ApiError, authApi, refereeApi } from '@/lib/api';
 import { useRealtimeSportsSync } from '@/lib/supabase-realtime';
 import type { Match, MatchResultDetails } from '@/lib/types';
-import { formatDateTime, formatScoreValue, SCORING_TYPE_LABELS } from '@/lib/utils';
+import { cn, formatDateTime, formatScoreValue, SCORING_TYPE_LABELS } from '@/lib/utils';
+
+type RefMatchFilter = 'ALL' | 'LIVE' | 'UPCOMING' | 'COMPLETED';
 
 export function RefereeDashboard() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<RefMatchFilter>('ALL');
   const [confirmStartOpen, setConfirmStartOpen] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [endNotes, setEndNotes] = useState('');
 
   // Draft overrides keyed by active match so values always follow live DB updates unless edited
-  const [metricDraft, setMetricDraft] = useState<{ matchId: string; a: string; b: string } | null>(null);
+  const [metricDraft, setMetricDraft] = useState<{ matchId: string; a: string; b: string } | null>(
+    null
+  );
   const [setsOverride, setSetsOverride] = useState<{
     matchId: string;
     sets: Array<{ setNumber: number; scoreA: number; scoreB: number }>;
@@ -62,19 +69,29 @@ export function RefereeDashboard() {
   }, [matchesQuery.error, router]);
 
   const matches = useMemo(() => matchesQuery.data?.matches ?? [], [matchesQuery.data]);
+  const filteredMatches = useMemo(() => {
+    if (statusFilter === 'ALL') return matches;
+    return matches.filter((m) => m.status === statusFilter);
+  }, [matches, statusFilter]);
 
   const effectiveMatchId = useMemo(() => {
-    if (selectedMatchId && matches.some((m) => m.id === selectedMatchId)) {
+    if (selectedMatchId && filteredMatches.some((m) => m.id === selectedMatchId)) {
       return selectedMatchId;
     }
-    const firstLive = matches.find((m) => m.status === 'LIVE');
-    const firstUpcoming = matches.find((m) => m.status === 'UPCOMING');
-    return (firstLive ?? firstUpcoming ?? matches[0])?.id ?? null;
-  }, [matches, selectedMatchId]);
+    const firstLive = filteredMatches.find((m) => m.status === 'LIVE');
+    const firstUpcoming = filteredMatches.find((m) => m.status === 'UPCOMING');
+    return (firstLive ?? firstUpcoming ?? filteredMatches[0])?.id ?? null;
+  }, [filteredMatches, selectedMatchId]);
 
+  const refereeProfile = matchesQuery.data?.referee;
   const realtimeStatus = useRealtimeSportsSync(
     [['referee', 'matches'], ['referee', 'match', effectiveMatchId]],
-    'referee-panel-live'
+    'referee-panel-live',
+    {
+      scope: 'referee',
+      refereeId: refereeProfile?.role === 'REFEREE' ? refereeProfile.id : undefined,
+      matchId: effectiveMatchId ?? undefined,
+    }
   );
 
   const detailQuery = useQuery({
@@ -212,13 +229,13 @@ export function RefereeDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="flex min-h-screen flex-col bg-[var(--bg)]">
       <Navbar realtimeStatus={realtimeStatus} />
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {matchesQuery.isLoading ? (
           <div className="space-y-4">
-            <Skeleton className="h-24" />
+            <Skeleton className="h-20" />
             <Skeleton className="h-96" />
           </div>
         ) : matchesQuery.isError ? (
@@ -228,110 +245,136 @@ export function RefereeDashboard() {
         ) : (
           <>
             {/* Referee Header */}
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center">
+            <div className="flex flex-col justify-between gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xs sm:flex-row sm:items-center">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-600 text-white">
-                  <ClipboardCheck className="h-6 w-6" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] text-[var(--fg)]">
+                  <ClipboardCheck className="h-5 w-5" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+                  <h1 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
                     {matchesQuery.data?.referee.full_name}
                   </h1>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[var(--fg-muted)]">
                     @{matchesQuery.data?.referee.username ?? matchesQuery.data?.referee.email} ·{' '}
-                    {matchesQuery.data?.assignedEvents.length ?? 0} Assigned Events ·{' '}
-                    {matches.length} Assigned Matches
+                    {matchesQuery.data?.assignedEvents.length ?? 0} Events · {matches.length} Matches
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
-                <Badge variant="live">
-                  Live: {matchesQuery.data?.liveMatches.length ?? 0}
-                </Badge>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="live">Live {matchesQuery.data?.liveMatches.length ?? 0}</Badge>
                 <Badge variant="upcoming">
-                  Upcoming: {matchesQuery.data?.upcomingMatches.length ?? 0}
+                  Upcoming {matchesQuery.data?.upcomingMatches.length ?? 0}
                 </Badge>
                 <Badge variant="completed">
-                  Done: {matchesQuery.data?.completedMatches.length ?? 0}
+                  Done {matchesQuery.data?.completedMatches.length ?? 0}
                 </Badge>
                 <Button variant="outline" size="sm" onClick={handleLogout}>
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-3.5 w-3.5" />
                   Logout
                 </Button>
               </div>
             </div>
 
             {matches.length === 0 ? (
-              <Card>
-                <CardContent className="p-10 text-center text-sm text-slate-500">
-                  No matches are currently assigned to your referee account. Please contact the Sports Day Administrator.
-                </CardContent>
-              </Card>
+              <EmptyState
+                icon={ClipboardCheck}
+                title="No matches assigned yet"
+                description="Your administrator hasn't assigned any matches to your referee account yet."
+              />
             ) : (
               <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
                 {/* Assigned Matches Sidebar */}
                 <div className="space-y-3">
-                  <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-                    Your Assigned Matches
-                  </h2>
-                  <div className="space-y-2.5">
-                    {matches.map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        onClick={() => setSelectedMatchId(m.id)}
-                        className={`w-full rounded-2xl border p-4 text-left transition-all cursor-pointer ${
-                          effectiveMatchId === m.id
-                            ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20 dark:bg-emerald-950/30'
-                            : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
-                        }`}
-                      >
-                        <div className="mb-1.5 flex items-center justify-between gap-2">
-                          <span className="truncate text-xs font-bold uppercase text-slate-600 dark:text-slate-300">
-                            {m.event?.name ?? 'Event'}
-                          </span>
-                          <Badge
-                            variant={
-                              m.status === 'LIVE'
-                                ? 'live'
-                                : m.status === 'COMPLETED'
-                                  ? 'completed'
-                                  : 'upcoming'
-                            }
+                  <SegmentedTabs
+                    value={statusFilter}
+                    onChange={setStatusFilter}
+                    className="w-full justify-between"
+                    options={[
+                      { id: 'ALL', label: 'All', count: matches.length },
+                      { id: 'LIVE', label: 'Live', count: matchesQuery.data?.liveMatches.length },
+                      {
+                        id: 'UPCOMING',
+                        label: 'Next',
+                        count: matchesQuery.data?.upcomingMatches.length,
+                      },
+                      {
+                        id: 'COMPLETED',
+                        label: 'Done',
+                        count: matchesQuery.data?.completedMatches.length,
+                      },
+                    ]}
+                  />
+
+                  <div className="space-y-2">
+                    {filteredMatches.length === 0 ? (
+                      <EmptyState
+                        icon={Clock}
+                        title="No matches in this filter"
+                        description="Switch status tab to view your other assigned matches."
+                      />
+                    ) : (
+                      filteredMatches.map((m) => {
+                        const selected = effectiveMatchId === m.id;
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setSelectedMatchId(m.id)}
+                            className={cn(
+                              'w-full rounded-xl border p-4 text-left transition-all duration-150 cursor-pointer',
+                              selected
+                                ? 'border-emerald-500/60 bg-[var(--surface)] ring-1 ring-emerald-500/30 shadow-xs'
+                                : 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-strong)]'
+                            )}
                           >
-                            {m.status}
-                          </Badge>
-                        </div>
-                        <p className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                          {m.team_a?.name ?? 'TBD'} vs {m.team_b?.name ?? 'TBD'}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {m.round_name} · {m.venue}
-                        </p>
-                      </button>
-                    ))}
+                            <div className="mb-1.5 flex items-center justify-between gap-2">
+                              <span className="truncate text-[11px] font-medium text-[var(--fg-muted)]">
+                                {m.event?.name ?? 'Event'}
+                              </span>
+                              <Badge
+                                variant={
+                                  m.status === 'LIVE'
+                                    ? 'live'
+                                    : m.status === 'COMPLETED'
+                                      ? 'completed'
+                                      : 'upcoming'
+                                }
+                              >
+                                {m.status}
+                              </Badge>
+                            </div>
+                            <p className="truncate text-sm font-semibold text-[var(--fg)]">
+                              {m.team_a?.name ?? 'TBD'} vs {m.team_b?.name ?? 'TBD'}
+                            </p>
+                            <p className="mt-1 text-xs text-[var(--fg-muted)]">
+                              {m.round_name} · {m.venue}
+                            </p>
+                          </button>
+                        );
+                      })
+                    )}
                   </div>
                 </div>
 
                 {/* Distraction-Free Match Control Console */}
                 {activeMatch ? (
                   <div className="space-y-6">
-                    <Card className="overflow-hidden">
-                      <CardHeader className="border-b border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/50">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
+                    <Card>
+                      <CardHeader className="border-b border-[var(--border)]">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
                                 {activeMatch.event?.name} · {activeMatch.round_name}
                               </span>
                               <Badge variant="outline">{SCORING_TYPE_LABELS[scoringType]}</Badge>
                             </div>
-                            <CardTitle className="mt-1.5 text-xl">
+                            <CardTitle className="mt-1.5 text-lg">
                               {activeMatch.team_a?.name ?? 'TBD'} vs{' '}
                               {activeMatch.team_b?.name ?? 'TBD'}
                             </CardTitle>
-                            <div className="mt-2 flex flex-wrap gap-4 text-xs text-slate-500">
+                            <div className="mt-2 flex flex-wrap gap-4 text-xs text-[var(--fg-muted)]">
                               <span className="inline-flex items-center gap-1">
                                 <MapPin className="h-3.5 w-3.5" />
                                 {activeMatch.venue}
@@ -351,7 +394,6 @@ export function RefereeDashboard() {
                                   ? 'completed'
                                   : 'upcoming'
                             }
-                            className="px-3 py-1 text-sm"
                           >
                             {activeMatch.status}
                           </Badge>
@@ -359,28 +401,34 @@ export function RefereeDashboard() {
                       </CardHeader>
 
                       <CardContent className="space-y-6 p-6">
-                        {/* Current Scoreboard Banner */}
-                        <div className="grid grid-cols-1 gap-4 rounded-2xl bg-slate-900 p-6 text-white sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+                        {/* Stadium-lit Scoreboard Banner */}
+                        <div
+                          className="grid grid-cols-1 gap-4 rounded-2xl border border-white/20 p-6 text-white shadow-lg sm:grid-cols-[1fr_auto_1fr] sm:items-center"
+                          style={{
+                            background:
+                              'radial-gradient(ellipse 80% 75% at 50% 10%, rgba(214,226,248,0.28), rgba(43,53,110,0.75) 60%, rgba(16,22,66,0.98) 100%)',
+                          }}
+                        >
                           <div>
-                            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
                               Team A
                             </p>
-                            <p className="mt-1 text-lg font-bold sm:text-xl">
+                            <p className="mt-1 text-base font-bold sm:text-lg">
                               {activeMatch.team_a?.name ?? 'TBD'}
                             </p>
                           </div>
 
-                          <div className="flex items-center justify-center gap-4 font-mono text-4xl font-extrabold tabular-nums sm:text-5xl">
+                          <div className="flex items-center justify-center gap-3 rounded-2xl border border-white/25 bg-white/15 px-6 py-3 font-mono text-4xl font-bold tabular-nums tracking-tight backdrop-blur-md sm:text-5xl">
                             <span>{formatScoreValue(activeMatch.score_a, scoringType)}</span>
-                            <span className="text-2xl text-slate-500">:</span>
+                            <span className="text-2xl text-white/50">:</span>
                             <span>{formatScoreValue(activeMatch.score_b, scoringType)}</span>
                           </div>
 
                           <div className="sm:text-right">
-                            <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                            <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">
                               Team B
                             </p>
-                            <p className="mt-1 text-lg font-bold sm:text-xl">
+                            <p className="mt-1 text-base font-bold sm:text-lg">
                               {activeMatch.team_b?.name ?? 'TBD'}
                             </p>
                           </div>
@@ -388,11 +436,11 @@ export function RefereeDashboard() {
 
                         {/* UPCOMING -> Start Match */}
                         {activeMatch.status === 'UPCOMING' ? (
-                          <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
-                            <p className="max-w-md text-sm text-slate-600 dark:text-slate-300">
-                              Ready to begin? Starting the match sets its status to{' '}
-                              <strong>LIVE</strong>, records the start time, and publishes the live
-                              scoreboard to everyone.
+                          <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-subtle)]/50 p-8 text-center">
+                            <p className="max-w-md text-xs leading-relaxed text-[var(--fg-muted)] sm:text-sm">
+                              Starting the match sets its status to{' '}
+                              <strong className="text-[var(--fg)]">LIVE</strong>, records the start
+                              timestamp, and immediately publishes the live scoreboard.
                             </p>
                             <Button
                               size="lg"
@@ -400,11 +448,11 @@ export function RefereeDashboard() {
                               disabled={!activeMatch.team_a_id || !activeMatch.team_b_id}
                               onClick={() => setConfirmStartOpen(true)}
                             >
-                              <Play className="h-5 w-5" />
+                              <Play className="h-4 w-4" />
                               Start Match
                             </Button>
                             {!activeMatch.team_a_id || !activeMatch.team_b_id ? (
-                              <p className="text-xs text-amber-600">
+                              <p className="text-xs text-amber-600 dark:text-amber-300">
                                 Both teams must be assigned before starting this match.
                               </p>
                             ) : null}
@@ -417,8 +465,8 @@ export function RefereeDashboard() {
                             {scoringType === 'POINTS_BASED' ? (
                               <div className="grid gap-4 sm:grid-cols-2">
                                 {/* Team A Controls */}
-                                <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-                                  <p className="mb-3 truncate text-sm font-bold text-slate-900 dark:text-white">
+                                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/40 p-4">
+                                  <p className="mb-3 truncate text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
                                     {activeMatch.team_a?.name}
                                   </p>
                                   <div className="grid grid-cols-3 gap-2">
@@ -447,14 +495,14 @@ export function RefereeDashboard() {
                                       disabled={scoreMutation.isPending}
                                       onClick={() => scoreMutation.mutate({ deltaA: 5 })}
                                     >
-                                      +5 Bonus
+                                      +5 Points
                                     </Button>
                                   </div>
                                 </div>
 
                                 {/* Team B Controls */}
-                                <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-                                  <p className="mb-3 truncate text-sm font-bold text-slate-900 dark:text-white">
+                                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-subtle)]/40 p-4">
+                                  <p className="mb-3 truncate text-xs font-semibold uppercase tracking-wider text-[var(--fg-muted)]">
                                     {activeMatch.team_b?.name}
                                   </p>
                                   <div className="grid grid-cols-3 gap-2">
@@ -483,7 +531,7 @@ export function RefereeDashboard() {
                                       disabled={scoreMutation.isPending}
                                       onClick={() => scoreMutation.mutate({ deltaB: 5 })}
                                     >
-                                      +5 Bonus
+                                      +5 Points
                                     </Button>
                                   </div>
                                 </div>
@@ -491,9 +539,9 @@ export function RefereeDashboard() {
                             ) : null}
 
                             {scoringType === 'SETS_BASED' ? (
-                              <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
+                              <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
                                 <div className="flex items-center justify-between">
-                                  <p className="text-sm font-bold">Set-by-Set Scoring</p>
+                                  <p className="text-sm font-semibold">Set-by-Set Scoring</p>
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -514,8 +562,11 @@ export function RefereeDashboard() {
 
                                 <div className="space-y-2">
                                   {setsDraft.map((s, idx) => (
-                                    <div key={s.setNumber} className="grid grid-cols-[80px_1fr_1fr] items-center gap-3">
-                                      <span className="text-xs font-semibold text-slate-500">
+                                    <div
+                                      key={s.setNumber}
+                                      className="grid grid-cols-[72px_1fr_1fr] items-center gap-3"
+                                    >
+                                      <span className="text-xs font-medium text-[var(--fg-muted)]">
                                         Set {s.setNumber}
                                       </span>
                                       <Input
@@ -561,8 +612,8 @@ export function RefereeDashboard() {
                             ) : null}
 
                             {scoringType === 'TIME_BASED' || scoringType === 'DISTANCE_BASED' ? (
-                              <div className="space-y-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-                                <p className="text-sm font-bold">
+                              <div className="space-y-4 rounded-xl border border-[var(--border)] p-4">
+                                <p className="text-sm font-semibold">
                                   {scoringType === 'TIME_BASED'
                                     ? 'Record Finish Times (Seconds — Lower Wins)'
                                     : 'Record Best Distances (Meters — Higher Wins)'}
@@ -612,8 +663,8 @@ export function RefereeDashboard() {
                             ) : null}
 
                             {scoringType === 'WINNER_BASED' ? (
-                              <div className="space-y-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-800">
-                                <p className="text-sm font-bold">Select Match Winner</p>
+                              <div className="space-y-3 rounded-xl border border-[var(--border)] p-4">
+                                <p className="text-sm font-semibold">Select Match Winner</p>
                                 <div className="grid gap-3 sm:grid-cols-3">
                                   <Button
                                     variant={winnerSideDraft === 'A' ? 'primary' : 'outline'}
@@ -637,8 +688,8 @@ export function RefereeDashboard() {
                               </div>
                             ) : null}
 
-                            <div className="flex items-center justify-between border-t border-slate-200 pt-5 dark:border-slate-800">
-                              <p className="text-xs text-slate-500">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-5">
+                              <p className="text-xs text-[var(--fg-muted)]">
                                 Once ended, normal score editing locks automatically.
                               </p>
                               <Button
@@ -655,65 +706,68 @@ export function RefereeDashboard() {
 
                         {/* COMPLETED -> Locked Summary */}
                         {activeMatch.status === 'COMPLETED' ? (
-                          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 dark:border-emerald-900 dark:bg-emerald-950/30">
-                            <div className="flex items-start gap-3">
+                          <Alert variant={activeMatch.is_tie ? 'warning' : 'success'}>
+                            <div className="flex items-start gap-2.5">
                               {activeMatch.is_tie ? (
-                                <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                               ) : (
-                                <Trophy className="mt-0.5 h-5 w-5 text-emerald-600" />
+                                <Trophy className="mt-0.5 h-4 w-4 shrink-0" />
                               )}
                               <div>
-                                <p className="font-bold text-slate-900 dark:text-white">
+                                <p className="font-semibold">
                                   {activeMatch.is_tie
                                     ? 'Match Completed as TIE (Admin / Official Decision Required)'
                                     : `Official Winner: ${activeMatch.winner_team?.name ?? 'Declared'}`}
                                 </p>
-                                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                                <p className="mt-1 text-xs opacity-85">
                                   {activeMatch.winning_margin} · Completed{' '}
                                   {formatDateTime(activeMatch.completed_at)}
                                 </p>
-                                <p className="mt-2 text-xs text-slate-500">
-                                  Score editing is locked. Contact an Administrator for audited result corrections.
+                                <p className="mt-1 text-xs opacity-75">
+                                  Score editing is locked. Contact an Administrator for audited
+                                  result corrections.
                                 </p>
                               </div>
                             </div>
-                          </div>
+                          </Alert>
                         ) : null}
                       </CardContent>
                     </Card>
 
                     {/* Match Score Audit Trail */}
                     <Card>
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base">
-                          <History className="h-4 w-4 text-slate-500" />
+                      <CardHeader className="border-b border-[var(--border)]">
+                        <CardTitle className="flex items-center gap-2">
+                          <History className="h-4 w-4 text-[var(--fg-muted)]" />
                           Match Score Audit Log
                         </CardTitle>
                       </CardHeader>
-                      <CardContent>
+                      <CardContent className="pt-4">
                         {scoreLogs.length === 0 ? (
-                          <p className="text-xs text-slate-500">No score events logged yet.</p>
+                          <p className="text-xs text-[var(--fg-muted)]">No score events logged yet.</p>
                         ) : (
                           <div className="space-y-2">
                             {scoreLogs.map((log) => (
                               <div
                                 key={log.id}
-                                className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs dark:bg-slate-950/60"
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/50 px-3.5 py-2.5 text-xs"
                               >
                                 <div className="flex items-center gap-2">
-                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                                  <span className="font-semibold text-[var(--fg)]">
                                     {log.action_type}
                                   </span>
-                                  <span className="font-mono text-slate-600 dark:text-slate-400">
+                                  <span className="font-mono text-[var(--fg-muted)]">
                                     {log.previous_score_a}:{log.previous_score_b} → {log.new_score_a}:
                                     {log.new_score_b}
                                   </span>
                                   {log.reason ? (
-                                    <span className="text-slate-500">({log.reason})</span>
+                                    <span className="text-[var(--fg-muted)]">({log.reason})</span>
                                   ) : null}
                                 </div>
-                                <span className="text-slate-400">{formatDateTime(log.created_at)}</span>
+                                <span className="font-mono text-[11px] text-[var(--fg-muted)]">
+                                  {formatDateTime(log.created_at)}
+                                </span>
                               </div>
                             ))}
                           </div>
@@ -728,12 +782,14 @@ export function RefereeDashboard() {
         )}
       </main>
 
+      <Footer />
+
       {/* Start Match Confirmation */}
       <Dialog
         open={confirmStartOpen}
         onClose={() => setConfirmStartOpen(false)}
         title="Start Match Now?"
-        description="This will mark the match as LIVE and broadcast the scoreboard to the public dashboard."
+        description="This sets the match status to LIVE and publishes the scoreboard to everyone."
       >
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => setConfirmStartOpen(false)}>
@@ -755,7 +811,9 @@ export function RefereeDashboard() {
         onClose={() => setConfirmEndOpen(false)}
         title="Complete Match & Lock Score?"
         description={
-          activeMatch && activeMatch.score_a === activeMatch.score_b && scoringType !== 'WINNER_BASED'
+          activeMatch &&
+          activeMatch.score_a === activeMatch.score_b &&
+          scoringType !== 'WINNER_BASED'
             ? 'Scores are currently EQUAL. Completing now will mark the match as TIED without selecting an automatic winner.'
             : 'Once completed, the winner will be published and normal score editing will be disabled.'
         }

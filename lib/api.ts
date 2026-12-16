@@ -115,6 +115,7 @@ export const publicApi = {
     const qs = search.toString();
     return apiRequest<{ matches: Match[] }>(`/public/matches${qs ? `?${qs}` : ''}`);
   },
+  getMatchById: (id: string) => apiRequest<{ match: Match }>(`/public/matches/${id}`),
   getResults: () => apiRequest<{ results: Match[] }>('/public/results'),
 };
 

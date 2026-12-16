@@ -3,17 +3,17 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide transition-colors',
+  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide transition-colors',
   {
     variants: {
       variant: {
-        default: 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900',
-        live: 'bg-rose-500/15 text-rose-600 ring-1 ring-rose-500/30 dark:bg-rose-500/20 dark:text-rose-400',
-        upcoming: 'bg-amber-500/15 text-amber-700 ring-1 ring-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300',
-        completed: 'bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300',
-        cancelled: 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400',
-        outline: 'border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-300',
-        secondary: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        default: 'border-transparent bg-[#DCE6F7] text-[#101642]',
+        live: 'border-transparent bg-[#F44336] text-white shadow-xs',
+        upcoming: 'border-sky-300/25 bg-sky-400/15 text-sky-200',
+        completed: 'border-emerald-300/25 bg-emerald-400/15 text-emerald-200',
+        cancelled: 'border-white/10 bg-white/5 text-[var(--fg-muted)]',
+        outline: 'border-[var(--border)] bg-white/5 text-[var(--fg-muted)]',
+        secondary: 'border-white/10 bg-[var(--surface-subtle)] text-[#DCE6F7]',
       },
     },
     defaultVariants: {

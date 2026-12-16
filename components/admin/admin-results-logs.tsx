@@ -8,7 +8,17 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/feedback';
 import { Input, Label, Select } from '@/components/ui/input';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import { adminApi } from '@/lib/api';
 import type { ActivityLog, Announcement, Match, ScoreLog } from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
@@ -27,7 +37,6 @@ export function AdminResultsAndLogsPanel({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Result Correction / Tie Resolution Dialog
   const [correcting, setCorrecting] = useState<Match | null>(null);
   const [corrForm, setCorrForm] = useState({
     scoreA: 0,
@@ -37,7 +46,6 @@ export function AdminResultsAndLogsPanel({
     reason: '',
   });
 
-  // Announcements
   const [annForm, setAnnForm] = useState({ title: '', message: '' });
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin'] });
@@ -79,81 +87,149 @@ export function AdminResultsAndLogsPanel({
 
   return (
     <div className="space-y-8">
-      {/* Results Management & Exceptional Correction */}
+      {/* Completed Results & Corrections */}
       <section className="space-y-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            Completed Results & Tie Resolution
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
+            Completed Results &amp; Tie Resolution
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--fg-muted)]">
             Review official results, resolve tied matches, or apply audited score corrections.
           </p>
         </div>
 
-        <div className="space-y-3">
-          {completedMatches.length === 0 ? (
-            <Card>
-              <CardContent className="p-8 text-center text-sm text-slate-500">
-                No completed matches yet.
-              </CardContent>
-            </Card>
-          ) : (
-            completedMatches.map((m) => (
-              <Card key={m.id}>
-                <CardContent className="flex flex-col justify-between gap-4 p-4 lg:flex-row lg:items-center">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="secondary">{m.event?.name}</Badge>
-                      <Badge variant="outline">{m.round_name}</Badge>
+        {completedMatches.length === 0 ? (
+          <EmptyState
+            icon={Trophy}
+            title="No completed results yet"
+            description="Completed matches, winners, and tie-breaker controls will appear here."
+          />
+        ) : (
+          <>
+            <TableContainer className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <tr>
+                    <TableHead>Event / Round</TableHead>
+                    <TableHead>Final Score</TableHead>
+                    <TableHead>Outcome</TableHead>
+                    <TableHead>Official &amp; Time</TableHead>
+                    <TableHead className="text-right">Correction</TableHead>
+                  </tr>
+                </TableHeader>
+                <TableBody>
+                  {completedMatches.map((m) => (
+                    <TableRow key={m.id}>
+                      <TableCell>
+                        <p className="font-medium text-[var(--fg)]">{m.event?.name}</p>
+                        <p className="text-xs text-[var(--fg-muted)]">{m.round_name}</p>
+                      </TableCell>
+                      <TableCell>
+                        <p className="font-semibold text-[var(--fg)]">
+                          {m.team_a?.name}{' '}
+                          <span className="font-mono">
+                            ({m.score_a} - {m.score_b})
+                          </span>{' '}
+                          {m.team_b?.name}
+                        </p>
+                        <p className="text-xs text-[var(--fg-muted)]">
+                          Margin: {m.winning_margin ?? '--'}
+                        </p>
+                      </TableCell>
+                      <TableCell>
+                        {m.is_tie ? (
+                          <Badge variant="upcoming">
+                            <AlertTriangle className="h-3 w-3" />
+                            Tie Decision Needed
+                          </Badge>
+                        ) : (
+                          <Badge variant="completed">
+                            <Trophy className="h-3 w-3" />
+                            {m.winner_team?.name ?? 'Declared'}
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <p className="text-xs text-[var(--fg)]">{m.referee?.full_name ?? 'Admin'}</p>
+                        <p className="font-mono text-[11px] text-[var(--fg-muted)]">
+                          {formatDateTime(m.completed_at)}
+                        </p>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          size="sm"
+                          variant={m.is_tie ? 'primary' : 'outline'}
+                          onClick={() => {
+                            setCorrecting(m);
+                            setCorrForm({
+                              scoreA: m.score_a,
+                              scoreB: m.score_b,
+                              winnerSide: m.is_tie ? 'A' : '',
+                              winningMargin: m.winning_margin ?? '',
+                              reason: m.is_tie ? 'Official tie-breaker decision' : '',
+                            });
+                          }}
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          {m.is_tie ? 'Resolve Tie' : 'Correct'}
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </TableContainer>
+
+            <div className="space-y-3 md:hidden">
+              {completedMatches.map((m) => (
+                <Card key={m.id}>
+                  <CardContent className="space-y-2 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-[var(--fg-muted)]">
+                        {m.event?.name} · {m.round_name}
+                      </span>
                       {m.is_tie ? (
-                        <Badge variant="upcoming">
-                          <AlertTriangle className="h-3 w-3" />
-                          TIE DECISION NEEDED
-                        </Badge>
+                        <Badge variant="upcoming">Tie Decision</Badge>
                       ) : (
-                        <Badge variant="completed">
-                          <Trophy className="h-3 w-3" />
-                          Winner: {m.winner_team?.name ?? 'Declared'}
-                        </Badge>
+                        <Badge variant="completed">{m.winner_team?.name ?? 'Declared'}</Badge>
                       )}
                     </div>
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    <p className="text-sm font-semibold">
                       {m.team_a?.name} ({m.score_a}) vs {m.team_b?.name} ({m.score_b})
                     </p>
-                    <p className="text-xs text-slate-500">
-                      Margin: {m.winning_margin ?? '--'} · Referee:{' '}
-                      {m.referee?.full_name ?? 'Admin'} · Completed {formatDateTime(m.completed_at)}
-                    </p>
-                  </div>
-
-                  <Button
-                    size="sm"
-                    variant={m.is_tie ? 'primary' : 'outline'}
-                    onClick={() => {
-                      setCorrecting(m);
-                      setCorrForm({
-                        scoreA: m.score_a,
-                        scoreB: m.score_b,
-                        winnerSide: m.is_tie ? 'A' : '',
-                        winningMargin: m.winning_margin ?? '',
-                        reason: m.is_tie ? 'Official tie-breaker decision' : '',
-                      });
-                    }}
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    {m.is_tie ? 'Resolve Tie' : 'Correct Result'}
-                  </Button>
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-xs text-[var(--fg-muted)]">
+                        {formatDateTime(m.completed_at)}
+                      </span>
+                      <Button
+                        size="sm"
+                        variant={m.is_tie ? 'primary' : 'outline'}
+                        onClick={() => {
+                          setCorrecting(m);
+                          setCorrForm({
+                            scoreA: m.score_a,
+                            scoreB: m.score_b,
+                            winnerSide: m.is_tie ? 'A' : '',
+                            winningMargin: m.winning_margin ?? '',
+                            reason: m.is_tie ? 'Official tie-breaker decision' : '',
+                          });
+                        }}
+                      >
+                        {m.is_tie ? 'Resolve Tie' : 'Correct'}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </>
+        )}
       </section>
 
       {/* Announcements */}
       <section className="space-y-4">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
-          <Megaphone className="h-5 w-5 text-amber-500" />
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-[var(--fg)]">
+          <Megaphone className="h-4 w-4 text-amber-500" />
           Public Announcements
         </h2>
 
@@ -178,7 +254,11 @@ export function AdminResultsAndLogsPanel({
                 value={annForm.message}
                 onChange={(e) => setAnnForm((f) => ({ ...f, message: e.target.value }))}
               />
-              <Button type="submit" variant="primary" disabled={createAnnouncementMutation.isPending}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={createAnnouncementMutation.isPending}
+              >
                 Publish
               </Button>
             </form>
@@ -188,16 +268,16 @@ export function AdminResultsAndLogsPanel({
                 {announcements.map((a) => (
                   <div
                     key={a.id}
-                    className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-4 py-2.5 text-sm dark:bg-slate-950"
+                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/50 px-3.5 py-2.5 text-sm"
                   >
                     <div>
-                      <span className="font-semibold">{a.title}: </span>
-                      <span className="text-slate-600 dark:text-slate-300">{a.message}</span>
+                      <span className="font-semibold text-[var(--fg)]">{a.title}: </span>
+                      <span className="text-[var(--fg-muted)]">{a.message}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => deleteAnnouncementMutation.mutate(a.id)}
-                      className="rounded p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                      className="rounded p-1 text-[var(--fg-muted)] hover:text-rose-500 cursor-pointer"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -212,26 +292,28 @@ export function AdminResultsAndLogsPanel({
       {/* Activity & Score Audit Logs */}
       <section className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">System Activity Audit Trail</CardTitle>
+          <CardHeader className="border-b border-[var(--border)]">
+            <CardTitle>System Activity Audit Trail</CardTitle>
           </CardHeader>
-          <CardContent className="max-h-96 space-y-2 overflow-y-auto">
+          <CardContent className="max-h-96 space-y-2 overflow-y-auto pt-4">
             {activityLogs.length === 0 ? (
-              <p className="text-xs text-slate-500">No activity logs yet.</p>
+              <p className="text-xs text-[var(--fg-muted)]">No activity logs yet.</p>
             ) : (
               activityLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-950"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/40 p-3 text-xs"
                 >
                   <div>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">{log.action}</p>
-                    <p className="text-slate-500">
-                      By {log.actor?.full_name ?? 'System'} ({log.actor?.role ?? 'SYS'}) ·{' '}
+                    <p className="font-semibold text-[var(--fg)]">{log.action}</p>
+                    <p className="text-[var(--fg-muted)]">
+                      {log.actor?.full_name ?? 'System'} ({log.actor?.role ?? 'SYS'}) ·{' '}
                       {log.entity_type}
                     </p>
                   </div>
-                  <span className="shrink-0 text-slate-400">{formatDateTime(log.created_at)}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[var(--fg-muted)]">
+                    {formatDateTime(log.created_at)}
+                  </span>
                 </div>
               ))
             )}
@@ -239,32 +321,37 @@ export function AdminResultsAndLogsPanel({
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Recent Score Audit Trail</CardTitle>
+          <CardHeader className="border-b border-[var(--border)]">
+            <CardTitle>Recent Score Audit Trail</CardTitle>
           </CardHeader>
-          <CardContent className="max-h-96 space-y-2 overflow-y-auto">
+          <CardContent className="max-h-96 space-y-2 overflow-y-auto pt-4">
             {scoreLogs.length === 0 ? (
-              <p className="text-xs text-slate-500">No score logs yet.</p>
+              <p className="text-xs text-[var(--fg-muted)]">No score logs yet.</p>
             ) : (
               scoreLogs.map((log) => (
                 <div
                   key={log.id}
-                  className="flex items-start justify-between gap-3 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-950"
+                  className="flex items-start justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)]/40 p-3 text-xs"
                 >
                   <div className="flex items-start gap-2">
-                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-emerald-600" />
+                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
                     <div>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">
-                        {log.action_type} ({log.previous_score_a}:{log.previous_score_b} →{' '}
-                        {log.new_score_a}:{log.new_score_b})
+                      <p className="font-semibold text-[var(--fg)]">
+                        {log.action_type}{' '}
+                        <span className="font-mono">
+                          ({log.previous_score_a}:{log.previous_score_b} → {log.new_score_a}:
+                          {log.new_score_b})
+                        </span>
                       </p>
-                      <p className="text-slate-500">
-                        By {log.referee?.full_name ?? 'Official'}
+                      <p className="text-[var(--fg-muted)]">
+                        {log.referee?.full_name ?? 'Official'}
                         {log.reason ? ` · ${log.reason}` : ''}
                       </p>
                     </div>
                   </div>
-                  <span className="shrink-0 text-slate-400">{formatDateTime(log.created_at)}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-[var(--fg-muted)]">
+                    {formatDateTime(log.created_at)}
+                  </span>
                 </div>
               ))
             )}

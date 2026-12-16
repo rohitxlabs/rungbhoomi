@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog } from '@/components/ui/dialog';
+import { EmptyState } from '@/components/ui/feedback';
 import { Input, Label } from '@/components/ui/input';
 import { adminApi } from '@/lib/api';
 import type { Profile } from '@/lib/types';
@@ -58,8 +59,13 @@ export function AdminRefereesPanel({ referees }: { referees: Profile[] }) {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof adminApi.updateReferee>[1] }) =>
-      adminApi.updateReferee(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Parameters<typeof adminApi.updateReferee>[1];
+    }) => adminApi.updateReferee(id, payload),
     onSuccess: () => {
       setEditTarget(null);
       invalidate();
@@ -79,13 +85,13 @@ export function AdminRefereesPanel({ referees }: { referees: Profile[] }) {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+          <h2 className="text-lg font-semibold tracking-tight text-[var(--fg)]">
             Referee Accounts ({referees.length})
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[var(--fg-muted)]">
             Create referee logins, manage access, edit details, or reset credentials.
           </p>
         </div>
@@ -96,39 +102,37 @@ export function AdminRefereesPanel({ referees }: { referees: Profile[] }) {
         </Button>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {referees.length === 0 ? (
-          <Card className="md:col-span-2">
-            <CardContent className="p-8 text-center text-sm text-slate-500">
-              No referees registered yet. Create a referee account to assign matches.
-            </CardContent>
-          </Card>
-        ) : (
-          referees.map((ref) => (
+      {referees.length === 0 ? (
+        <EmptyState
+          icon={UserCheck}
+          title="No referees registered"
+          description="Create a referee account so officials can sign in and score assigned matches."
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {referees.map((ref) => (
             <Card key={ref.id}>
               <CardContent className="flex flex-col justify-between gap-4 p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
-                      <p className="text-base font-bold text-slate-900 dark:text-white">
-                        {ref.full_name}
-                      </p>
+                      <p className="text-sm font-semibold text-[var(--fg)]">{ref.full_name}</p>
                       <Badge variant={ref.is_active ? 'completed' : 'cancelled'}>
                         {ref.is_active ? 'ACTIVE' : 'DISABLED'}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 font-mono text-xs text-[var(--fg-muted)]">
                       @{ref.username ?? 'no-username'} · {ref.email}
                     </p>
                     {ref.assigned_sport_specialty ? (
-                      <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                      <p className="mt-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                         Specialty: {ref.assigned_sport_specialty}
                       </p>
                     ) : null}
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
                   <Button
                     size="sm"
                     variant="outline"
@@ -183,9 +187,9 @@ export function AdminRefereesPanel({ referees }: { referees: Profile[] }) {
                 </div>
               </CardContent>
             </Card>
-          ))
-        )}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* Create Referee Dialog */}
       <Dialog

@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: 'Rungbhoomi | College Sports Day Management System',
   description:
-    'Live scores, tournament fixtures, referee scoring console, and sports day administration.',
+    'Real-time scores, match schedules, referee scoring console, and sports day administration.',
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-50">
+      <body className="min-h-full flex flex-col bg-[var(--bg)] text-[var(--fg)] selection:bg-[#DCE6F7]/25 selection:text-white">
         <Providers>{children}</Providers>
       </body>
     </html>
